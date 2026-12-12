@@ -26,6 +26,7 @@ header{border-top:8px solid var(--red);padding:22px 0 0}
 .tabs a{flex:none;display:grid;place-items:center;min-height:46px;padding:0 16px;color:var(--ink);text-decoration:none;font-weight:700;border-bottom:4px solid transparent}
 .tabs a.on{border-color:var(--red);color:var(--red)}
 #hcount{color:var(--mute);font-weight:500}
+#adminTab{color:var(--mute);font-weight:500;margin-inline-start:auto}
 .view[hidden]{display:none!important}
 h1{font-size:clamp(30px,6vw,46px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0}
 .sub{color:var(--mute);margin:6px 0 0}
@@ -33,7 +34,7 @@ h1{font-size:clamp(30px,6vw,46px);line-height:1.05;font-weight:800;font-stretch:
 <header><div class="wrap">
 <h1>Ôn tập IUH · Lịch sử Đảng</h1>
 <p class="sub">215 câu · đáp án đã đối chiếu lại với giáo trình · câu nào khác sách đều có ghi chú</p>
-<nav class="tabs" id="tabs"><a href="#quiz">Làm bài</a><a href="#moc">Mốc sự kiện</a><a href="#history">Lịch sử làm bài <span id="hcount"></span></a></nav>
+<nav class="tabs" id="tabs"><a href="#quiz">Làm bài</a><a href="#moc">Mốc sự kiện</a><a href="#history">Lịch sử <span id="hcount"></span></a><a href="#admin" id="adminTab">Admin</a></nav>
 </div></header>
 
 <style>
@@ -166,6 +167,51 @@ mark{background:var(--warnbg);color:inherit}
 <div id="review"></div>
 <div style="height:80px"></div>
 </div></div>
+<style>
+.card{border:2px solid var(--ink);padding:16px;margin-top:16px}
+.card h2{margin:0 0 10px;font-size:20px;font-weight:800;font-stretch:112%}
+.inp{height:46px;border:2px solid var(--ink);background:var(--bg);padding:0 12px;font-size:16px;width:100%}
+textarea.inp{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
+.frow{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.frow>*{flex:1 1 160px}
+.frow .btn{flex:0 0 auto}
+.pick{display:grid;gap:8px;margin:12px 0}
+.pick label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1.5px solid var(--line);cursor:pointer}
+.pick input{width:20px;height:20px;margin-top:2px;accent-color:var(--red);flex:none}
+.pick label.orig::after{content:"mặc định";margin-inline-start:auto;flex:none;font-size:12px;color:var(--mute)}
+.elist{display:flex;flex-wrap:wrap;gap:6px}
+.elist button{min-height:36px;padding:0 10px;border:1px solid var(--line);background:var(--warnbg);font-weight:700}
+.st{font-size:14px;color:var(--mute);margin:8px 0 0}
+.err{color:var(--red);font-weight:700}
+.qedit{margin-inline-start:auto;flex:none;min-height:32px;padding:0 10px;border:1px solid var(--line);background:var(--soft);font-size:13px}
+</style>
+<div class="view" id="v-admin" hidden><div class="wrap">
+<div id="aLogin" class="card">
+<h2>Đăng nhập admin</h2>
+<form id="loginF" class="frow"><input class="inp" id="pw" type="password" placeholder="Mật khẩu" autocomplete="current-password"><button class="btn p">Đăng nhập</button></form>
+<p class="st" id="loginMsg"></p>
+</div>
+<div id="aPanel" hidden>
+<div class="card">
+<h2>Sửa đáp án</h2>
+<form id="openF" class="frow"><input class="inp" id="eN" type="number" min="1" max="215" inputmode="numeric" placeholder="Số câu (1–215)"><button class="btn">Mở câu</button></form>
+<div id="editor"></div>
+</div>
+<div class="card">
+<h2>Các câu đã sửa</h2>
+<div class="elist" id="elist"></div>
+<p class="st" id="pendSt"></p>
+</div>
+<div class="card">
+<h2>Đăng lên cho mọi người</h2>
+<p class="st" style="margin-top:0">Bản sửa áp dụng ngay trên máy này. Muốn người khác cũng thấy, bấm “Đăng lên GitHub”: trang ghi file <code>overrides.json</code> vào repo, Vercel tự cập nhật sau khoảng 1 phút. Cần GitHub token (fine-grained, chỉ repo -n-t-p-IUH, quyền Contents: Read and write), lưu trên máy này.</p>
+<div class="frow" style="margin-top:10px"><input class="inp" id="tok" type="password" placeholder="GitHub token (github_pat_…)" autocomplete="off"><button class="btn" id="tokSave">Lưu token</button></div>
+<div class="rrow"><button class="btn p" id="pub">Đăng lên GitHub</button><button class="btn" id="logout">Đăng xuất admin</button></div>
+<p class="st" id="pubSt"></p>
+</div>
+</div>
+<div style="height:80px"></div>
+</div></div>
 <div id="toast"></div>
 <script>
 const TL=[
@@ -296,6 +342,18 @@ const DATA=[{"n":1,"a":3,"q":"Nghiên cứu, biên soạn, học tập Lịch s�
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const byN=Object.fromEntries(DATA.map(q=>[q.n,q]));
+DATA.forEach(q=>{q.a0=q.a;q.note0=q.note||''});
+const OKEY='lsd-overrides-local',REPO='ngq3076/-n-t-p-iuh';
+let SRV={},LOC={};
+try{LOC=JSON.parse(localStorage.getItem(OKEY))||{}}catch(e){LOC={}}
+const isAdmin=()=>{try{return localStorage.getItem('lsd-admin')==='1'}catch(e){return false}};
+function applyOv(){
+  const m={...SRV,...LOC};
+  DATA.forEach(q=>{const o=m[q.n];
+    if(o&&o.a!=null&&o.a!==q.a0||o&&o.note){q.a=o.a!=null?o.a:q.a0;q.note=o.note||(q.a===q.a0?q.note0:'');q.ed=true}
+    else{q.a=q.a0;q.note=q.note0;q.ed=false}});
+}
+applyOv();
 const L='ABCD';
 const KEY='lsd-quiz-v1';
 let S=null; // state {items:[{n,ord}], ans:{n:origIdx}, submitted, inst}
@@ -325,6 +383,7 @@ function rangeNums(){
 function noteHtml(q,it){
   let h='';
   const mixed=it.ord.join('')!=='0123';
+  if(q.ed){h=`<strong>Đã sửa đáp án.</strong> Đáp án đúng: “${esc(q.o[q.a])}” `+(q.note?esc(q.note):'');return `<p class="note">${h}</p>`}
   if(q.b) h+=mixed?`<strong>Khác sách.</strong> Sách khoanh: ${esc(q.b)} (theo thứ tự A–D trong sách) → đáp án đúng: “${esc(q.o[q.a])}”. `:`<strong>Khác sách.</strong> Sách khoanh: ${esc(q.b)} → nên chọn ${L[q.a]}. `;
   if(q.note) h+=(q.b?'':'<strong>Lưu ý.</strong> ')+esc(q.note);
   return h?`<p class="note">${h}</p>`:'';
@@ -345,7 +404,7 @@ function qHtml(it,i,st){
     foot+=noteHtml(q,it);
   }
   const right=shown&&picked===q.a;
-  return `<article class="q${shown?' done':''}${right?' isright':''}" ${ro?'':`id="q${it.n}"`}><div class="qh"><span class="qn">${i+1}<br><small style="color:var(--mute);font-weight:500">Câu ${it.n}</small></span><div><p class="qt">${esc(q.q)}</p><ul class="opts">${lis}</ul>${foot}</div></div></article>`;
+  return `<article class="q${shown?' done':''}${right?' isright':''}" ${ro?'':`id="q${it.n}"`}><div class="qh"><span class="qn">${i+1}<br><small style="color:var(--mute);font-weight:500">Câu ${it.n}</small></span><div style="flex:1"><p class="qt">${esc(q.q)}</p>${isAdmin()?`<button class="qedit" data-edit="${it.n}">Sửa đáp án câu ${it.n}</button>`:''}<ul class="opts">${lis}</ul>${foot}</div></div></article>`;
 }
 function render(){
   if(!S){$('#bar').hidden=true;$('#result').hidden=true;$('#list').innerHTML='';return}
@@ -449,12 +508,87 @@ function renderTL(){
 $('#tlq').oninput=renderTL;
 $('#tl').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;build(b.dataset.q.split(',').map(Number),opts('Mốc: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
 
+/* ---------- admin ---------- */
+const PWH='f4be64ef2542394fc8df060ecca15f6d1e8d36416d31acbb247ddefbbc3ec291';
+const sha=async s=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+let curE=null;
+function renderAdmin(){
+  const on=isAdmin();
+  $('#aLogin').hidden=on;$('#aPanel').hidden=!on;
+  if(!on)return;
+  try{$('#tok').value=localStorage.getItem('lsd-gh-token')||''}catch(e){}
+  Object.keys(LOC).forEach(k=>{if(!LOC[k]&&!SRV[k])delete LOC[k]});
+  const m={...SRV};Object.entries(LOC).forEach(([k,v])=>{if(v)m[k]=v;else delete m[k]});const ks=Object.keys(m).map(Number).sort((a,b)=>a-b);
+  $('#elist').innerHTML=ks.length?ks.map(n=>`<button data-open="${n}">Câu ${n} → ${L[byN[n].a]}</button>`).join(''):'<span class="st">Chưa sửa câu nào.</span>';
+  const pend=Object.keys(LOC).length;
+  $('#pendSt').innerHTML=pend?`<span class="err">${pend} câu mới sửa trên máy này, chưa đăng lên GitHub.</span>`:'Mọi bản sửa đã được đăng.';
+  if(curE)openEd(curE);
+}
+function openEd(n){
+  const q=byN[n];if(!q){$('#editor').innerHTML='<p class="err">Không có câu này.</p>';return}
+  curE=n;$('#eN').value=n;
+  const o=LOC[n]||SRV[n]||{};
+  $('#editor').innerHTML=`<p class="qt" style="margin-top:14px">Câu ${n}. ${esc(q.q)}</p>
+  <div class="pick">${q.o.map((t,i)=>`<label class="${i===q.a0?'orig':''}"><input type="radio" name="ea" value="${i}" ${i===q.a?'checked':''}><span><b>${L[i]}.</b> ${esc(t)}</span></label>`).join('')}</div>
+  <textarea class="inp" id="eNote" placeholder="Ghi chú lý do (không bắt buộc)">${esc(o.note||'')}</textarea>
+  <div class="rrow"><button class="btn p" id="eSave">Lưu đáp án</button><button class="btn" id="eReset">Về đáp án mặc định</button></div>`;
+  $('#eSave').onclick=()=>{
+    const a=+document.querySelector('input[name=ea]:checked').value,note=$('#eNote').value.trim();
+    if(a===q.a0&&!note)LOC[n]=null;else LOC[n]={a,note};
+    commitLoc();toast('Đã lưu câu '+n);
+  };
+  $('#eReset').onclick=()=>{LOC[n]=null;commitLoc();toast('Câu '+n+' về đáp án mặc định')};
+}
+function commitLoc(){
+  Object.keys(LOC).forEach(k=>{if(!LOC[k]&&!SRV[k])delete LOC[k]});
+  // null = remove from server set too
+  lsSet(OKEY,JSON.stringify(LOC));applyOv2();render();renderAdmin();
+}
+function applyOv2(){ // LOC null entries hide server overrides
+  const m={...SRV};Object.entries(LOC).forEach(([k,v])=>{if(v)m[k]=v;else delete m[k]});
+  DATA.forEach(q=>{const o=m[q.n];
+    if(o){q.a=o.a!=null?o.a:q.a0;q.note=o.note||(q.a===q.a0?q.note0:'');q.ed=true}
+    else{q.a=q.a0;q.note=q.note0;q.ed=false}});
+}
+$('#loginF').onsubmit=async e=>{e.preventDefault();
+  let ok=false;try{ok=await sha($('#pw').value)===PWH}catch(er){ok=false}
+  if(ok){lsSet('lsd-admin','1');$('#pw').value='';$('#loginMsg').textContent='';render();renderAdmin()}
+  else $('#loginMsg').innerHTML='<span class="err">Sai mật khẩu.</span>';
+};
+$('#logout').onclick=()=>{lsSet('lsd-admin',null);curE=null;render();renderAdmin();location.hash='quiz'};
+$('#openF').onsubmit=e=>{e.preventDefault();openEd(+$('#eN').value)};
+$('#elist').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openEd(+b.dataset.open)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;curE=+b.dataset.edit;location.hash='admin';setTimeout(()=>$('#editor').scrollIntoView({block:'center'}),50)});
+$('#tokSave').onclick=()=>{lsSet('lsd-gh-token',$('#tok').value.trim()||null);toast('Đã lưu token trên máy này')};
+$('#pub').onclick=async()=>{
+  const tok=$('#tok').value.trim();const st=$('#pubSt');
+  if(!tok){st.innerHTML='<span class="err">Cần nhập GitHub token trước.</span>';return}
+  const m={...SRV};Object.entries(LOC).forEach(([k,v])=>{if(v)m[k]=v;else delete m[k]});
+  const body=JSON.stringify(m,null,1);
+  const url=`https://api.github.com/repos/${REPO}/contents/overrides.json`;
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  st.textContent='Đang đăng…';
+  try{
+    let sha0;const g=await fetch(url,{headers:H,cache:'no-store'});
+    if(g.ok)sha0=(await g.json()).sha;else if(g.status!==404)throw new Error('GitHub trả về '+g.status+' khi đọc file');
+    const content=btoa(unescape(encodeURIComponent(body)));
+    const p=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'Admin sửa đáp án ('+Object.keys(m).length+' câu)',content,...(sha0?{sha:sha0}:{})})});
+    if(!p.ok)throw new Error('GitHub trả về '+p.status+(p.status===401||p.status===403?' (token sai hoặc thiếu quyền)':''));
+    SRV=m;LOC={};lsSet(OKEY,null);applyOv2();render();renderAdmin();
+    st.innerHTML='Đã đăng. Khoảng 1 phút sau mọi người tải lại trang sẽ thấy đáp án mới.';
+  }catch(er){st.innerHTML='<span class="err">Không đăng được: '+esc(er.message)+'</span>'}
+};
+fetch('overrides.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(j=>{SRV=j&&typeof j==='object'?j:{};applyOv2();render();if(location.hash==='#admin')renderAdmin()}).catch(()=>{});
+applyOv2();
+
 /* ---------- tabs ---------- */
 function route(){
-  const v=['quiz','moc','history'].includes(location.hash.slice(1))?location.hash.slice(1):'quiz';
-  ['quiz','moc','history'].forEach(x=>{$('#v-'+x).hidden=x!==v});
+  const v=['quiz','moc','history','admin'].includes(location.hash.slice(1))?location.hash.slice(1):'quiz';
+  ['quiz','moc','history','admin'].forEach(x=>{$('#v-'+x).hidden=x!==v});
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
   if(v==='history')renderHist();
+  if(v==='admin')renderAdmin();
 }
 window.addEventListener('hashchange',route);
 renderTL();renderHist();route();
