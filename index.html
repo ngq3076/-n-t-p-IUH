@@ -80,6 +80,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 <div id="bar" hidden><div class="wrap">
 <div id="prog"></div>
 <div class="track"><i id="fill"></i></div>
+<button class="btn" id="backBtn" hidden></button>
 <button class="btn p" id="submit">Nộp bài</button>
 </div></div>
 
@@ -783,8 +784,10 @@ function renderList(SRC,qs,box){
   $(box).innerHTML=out||'<p class="empty">Không tìm thấy mục nào.</p>';
 }
 $('#tlq').oninput=renderTL;$('#kbq').oninput=renderKB;$('#c3q').oninput=renderC3;
-$('#c3').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;build(b.dataset.q.split(',').map(Number),opts('Chương 3: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
-$('#tl').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;build(b.dataset.q.split(',').map(Number),opts('Mốc: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
+let RET=null;
+const setRet=(v,qs,label)=>{RET={v,y:window.scrollY,q:$(qs).value,qs,label}};
+$('#c3').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;setRet('c3','#c3q','Chương 3');build(b.dataset.q.split(',').map(Number),opts('Chương 3: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
+$('#tl').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;setRet('moc','#tlq','Mốc sự kiện');build(b.dataset.q.split(',').map(Number),opts('Mốc: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
 
 /* ---------- admin ---------- */
 const PWH='f4be64ef2542394fc8df060ecca15f6d1e8d36416d31acbb247ddefbbc3ec291';
@@ -871,8 +874,10 @@ function route(){
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
   if(v==='history')renderHist();
   if(v==='admin')renderAdmin();
+  const bb=$('#backBtn');bb.hidden=!(RET&&v==='quiz');if(RET)bb.textContent='← Quay lại '+RET.label;
 }
 window.addEventListener('hashchange',route);
+$('#backBtn').onclick=()=>{if(!RET)return;const r=RET;$(r.qs).value=r.q;if(r.v==='moc')renderTL();else renderC3();location.hash=r.v;setTimeout(()=>window.scrollTo(0,r.y),30)};
 renderTL();renderKB();renderC3();renderHist();route();
 }
 </script>
