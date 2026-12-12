@@ -80,7 +80,6 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 <div id="bar" hidden><div class="wrap">
 <div id="prog"></div>
 <div class="track"><i id="fill"></i></div>
-<button class="btn" id="backBtn" hidden></button>
 <button class="btn p" id="submit">Nộp bài</button>
 </div></div>
 
@@ -224,6 +223,8 @@ textarea.inp{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
 <div style="height:80px"></div>
 </div></div>
 <div id="toast"></div>
+<style>#backBtn{position:fixed;left:12px;bottom:14px;z-index:8;height:48px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.25)}</style>
+<button id="backBtn" hidden></button>
 <script>
 const TL=[
 {t:"Nhập môn",ev:[
@@ -784,10 +785,8 @@ function renderList(SRC,qs,box){
   $(box).innerHTML=out||'<p class="empty">Không tìm thấy mục nào.</p>';
 }
 $('#tlq').oninput=renderTL;$('#kbq').oninput=renderKB;$('#c3q').oninput=renderC3;
-let RET=null;
-const setRet=(v,qs,label)=>{RET={v,y:window.scrollY,q:$(qs).value,qs,label}};
-$('#c3').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;setRet('c3','#c3q','Chương 3');build(b.dataset.q.split(',').map(Number),opts('Chương 3: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
-$('#tl').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;setRet('moc','#tlq','Mốc sự kiện');build(b.dataset.q.split(',').map(Number),opts('Mốc: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
+$('#c3').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;build(b.dataset.q.split(',').map(Number),opts('Chương 3: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
+$('#tl').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;build(b.dataset.q.split(',').map(Number),opts('Mốc: '+b.dataset.t));location.hash='quiz';setTimeout(()=>$('#bar').scrollIntoView({block:'start'}),0)};
 
 /* ---------- admin ---------- */
 const PWH='f4be64ef2542394fc8df060ecca15f6d1e8d36416d31acbb247ddefbbc3ec291';
@@ -868,16 +867,23 @@ fetch('overrides.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(j=>{SR
 applyOv2();
 
 /* ---------- tabs ---------- */
+const VNAME={quiz:'Làm bài',c3:'Chương 3',moc:'Mốc sự kiện',bosung:'Kiến thức bổ sung',history:'Lịch sử',admin:'Admin'};
+const VIEWS=['quiz','c3','moc','bosung','history','admin'];
+let NAV=[],CUR=null,lastY=0,popping=null;
+window.addEventListener('scroll',()=>{lastY=window.scrollY},{passive:true});
 function route(){
-  const v=['quiz','c3','moc','bosung','history','admin'].includes(location.hash.slice(1))?location.hash.slice(1):'quiz';
-  ['quiz','c3','moc','bosung','history','admin'].forEach(x=>{$('#v-'+x).hidden=x!==v});
+  const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'quiz';
+  if(CUR&&CUR!==v&&!popping){NAV.push({v:CUR,y:lastY});if(NAV.length>30)NAV.shift()}
+  CUR=v;
+  VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v});
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
   if(v==='history')renderHist();
   if(v==='admin')renderAdmin();
-  const bb=$('#backBtn');bb.hidden=!(RET&&v==='quiz');if(RET)bb.textContent='← Quay lại '+RET.label;
+  if(popping){const y=popping.y;popping=null;setTimeout(()=>window.scrollTo(0,y),30)}
+  const bb=$('#backBtn'),last=NAV[NAV.length-1];bb.hidden=!last;if(last)bb.textContent='← Quay lại '+VNAME[last.v];
 }
 window.addEventListener('hashchange',route);
-$('#backBtn').onclick=()=>{if(!RET)return;const r=RET;$(r.qs).value=r.q;if(r.v==='moc')renderTL();else renderC3();location.hash=r.v;setTimeout(()=>window.scrollTo(0,r.y),30)};
+$('#backBtn').onclick=()=>{const r=NAV.pop();if(!r)return;popping=r;if(CUR===r.v){route()}else location.hash=r.v};
 renderTL();renderKB();renderC3();renderHist();route();
 }
 </script>
