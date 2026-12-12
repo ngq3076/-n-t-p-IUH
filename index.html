@@ -204,7 +204,7 @@ textarea.inp{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
 </div>
 <div class="card">
 <h2>Đăng lên cho mọi người</h2>
-<p class="st" style="margin-top:0">Bản sửa áp dụng ngay trên máy này. Muốn người khác cũng thấy, bấm “Đăng lên GitHub”: trang ghi file <code>overrides.json</code> vào repo, Vercel tự cập nhật sau khoảng 1 phút. Cần GitHub token (fine-grained, chỉ repo -n-t-p-IUH, quyền Contents: Read and write), lưu trên máy này.</p>
+<p class="st" style="margin-top:0">Bản sửa áp dụng ngay trên máy này. Khi máy đã lưu token, mỗi lần bấm “Lưu đáp án” trang tự đăng lên GitHub; nút “Đăng lên GitHub” chỉ để đăng lại nếu lần trước lỗi. Trang ghi file <code>overrides.json</code> vào repo, Vercel tự cập nhật sau khoảng 1 phút. Cần GitHub token (fine-grained, chỉ repo -n-t-p-IUH, quyền Contents: Read and write), lưu trên máy này.</p>
 <div class="frow" style="margin-top:10px"><input class="inp" id="tok" type="password" placeholder="GitHub token (github_pat_…)" autocomplete="off"><button class="btn" id="tokSave">Lưu token</button></div>
 <div class="rrow"><button class="btn p" id="pub">Đăng lên GitHub</button><button class="btn" id="logout">Đăng xuất admin</button></div>
 <p class="st" id="pubSt"></p>
@@ -536,9 +536,9 @@ function openEd(n){
   $('#eSave').onclick=()=>{
     const a=+document.querySelector('input[name=ea]:checked').value,note=$('#eNote').value.trim();
     if(a===q.a0&&!note)LOC[n]=null;else LOC[n]={a,note};
-    commitLoc();toast('Đã lưu câu '+n);
+    commitLoc();toast('Đã lưu câu '+n+(getTok()?' · đang đăng…':''));autoPub();
   };
-  $('#eReset').onclick=()=>{LOC[n]=null;commitLoc();toast('Câu '+n+' về đáp án mặc định')};
+  $('#eReset').onclick=()=>{LOC[n]=null;commitLoc();toast('Câu '+n+' về đáp án mặc định'+(getTok()?' · đang đăng…':''));autoPub()};
 }
 function commitLoc(){
   Object.keys(LOC).forEach(k=>{if(!LOC[k]&&!SRV[k])delete LOC[k]});
@@ -561,8 +561,12 @@ $('#openF').onsubmit=e=>{e.preventDefault();openEd(+$('#eN').value)};
 $('#elist').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openEd(+b.dataset.open)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;curE=+b.dataset.edit;location.hash='admin';setTimeout(()=>$('#editor').scrollIntoView({block:'center'}),50)});
 $('#tokSave').onclick=()=>{lsSet('lsd-gh-token',$('#tok').value.trim()||null);toast('Đã lưu token trên máy này')};
-$('#pub').onclick=async()=>{
-  const tok=$('#tok').value.trim();const st=$('#pubSt');
+const getTok=()=>{try{return localStorage.getItem('lsd-gh-token')||''}catch(e){return''}};
+let pubQ=Promise.resolve();
+const autoPub=()=>{if(getTok())pubQ=pubQ.then(()=>publish(getTok()))};
+$('#pub').onclick=()=>{pubQ=pubQ.then(()=>publish($('#tok').value.trim()))};
+async function publish(tok){
+  const st=$('#pubSt');
   if(!tok){st.innerHTML='<span class="err">Cần nhập GitHub token trước.</span>';return}
   const m={...SRV};Object.entries(LOC).forEach(([k,v])=>{if(v)m[k]=v;else delete m[k]});
   const body=JSON.stringify(m,null,1);
@@ -576,9 +580,9 @@ $('#pub').onclick=async()=>{
     const p=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'Admin sửa đáp án ('+Object.keys(m).length+' câu)',content,...(sha0?{sha:sha0}:{})})});
     if(!p.ok)throw new Error('GitHub trả về '+p.status+(p.status===401||p.status===403?' (token sai hoặc thiếu quyền)':''));
     SRV=m;LOC={};lsSet(OKEY,null);applyOv2();render();renderAdmin();
-    st.innerHTML='Đã đăng. Khoảng 1 phút sau mọi người tải lại trang sẽ thấy đáp án mới.';
-  }catch(er){st.innerHTML='<span class="err">Không đăng được: '+esc(er.message)+'</span>'}
-};
+    st.innerHTML='Đã đăng. Khoảng 1 phút sau mọi người tải lại trang sẽ thấy đáp án mới.';toast('Đã đăng lên GitHub');
+  }catch(er){st.innerHTML='<span class="err">Không đăng được: '+esc(er.message)+'</span>';toast('Chưa đăng được — xem mục Đăng lên');renderAdmin()}
+}
 fetch('overrides.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(j=>{SRV=j&&typeof j==='object'?j:{};applyOv2();render();if(location.hash==='#admin')renderAdmin()}).catch(()=>{});
 applyOv2();
 
