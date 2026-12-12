@@ -172,7 +172,10 @@ mark{background:var(--warnbg);color:inherit}
 <div style="height:80px"></div>
 </div></div>
 <div class="view" id="v-history" hidden><div class="wrap">
-<div class="vhead"><p class="hint" style="margin:0">Kết quả chỉ được lưu khi bạn bấm “Lưu kết quả” sau khi nộp bài. Dữ liệu nằm trong trình duyệt của máy này.</p></div>
+<div class="vhead"><p class="hint" style="margin:0">Kết quả chỉ được lưu khi bạn bấm “Lưu kết quả” sau khi nộp bài. Máy đã đăng nhập Admin và lưu token sẽ tự đồng bộ lịch sử qua GitHub (chỉ chạy trên trang Vercel/GitHub, không chạy trong Claude). Hoặc dùng Xuất / Nhập mã để chuyển tay.</p>
+<div class="rrow"><button class="btn p" id="hSync">Đồng bộ ngay</button><button class="btn" id="hExp">Xuất lịch sử</button><button class="btn" id="hImp">Nhập lịch sử</button></div>
+<p class="st" id="hSt"></p>
+<div id="hBox" hidden><textarea class="inp" id="hTxt" style="margin-top:10px;min-height:110px;font-size:13px"></textarea><div class="rrow"><button class="btn p" id="hAct"></button><button class="btn" id="hClose">Đóng</button></div></div></div>
 <ul class="hl" id="hl"></ul>
 <div id="review"></div>
 <div style="height:80px"></div>
@@ -842,7 +845,7 @@ $('#saveRes').onclick=()=>{
   const h=hLoad();
   h.unshift({id:Date.now(),at:Date.now(),label:S.label||('Câu '+S.items.map(i=>i.n).join(',')).slice(0,40),items:S.items,ans:S.ans,inst:S.inst});
   if(!hSave(h)){toast('Không lưu được (trình duyệt chặn bộ nhớ)');return}
-  S.saved=true;save();showResult();renderHist();toast('Đã lưu kết quả');
+  S.saved=true;save();showResult();renderHist();toast('Đã lưu kết quả');histSync(true);
 };
 function renderHist(){
   const h=hLoad();
@@ -851,7 +854,7 @@ function renderHist(){
 }
 $('#hl').onclick=e=>{
   const v=e.target.closest('[data-v]'),d=e.target.closest('[data-d]');
-  if(d){const h=hLoad().filter(r=>r.id!=d.dataset.d);hSave(h);renderHist();$('#review').innerHTML='';return}
+  if(d){const id=+d.dataset.d;const h=hLoad().filter(r=>r.id!=id);hSave(h);addDel(id);renderHist();$('#review').innerHTML='';histSync(true);return}
   if(v){const r=hLoad().find(x=>x.id==v.dataset.v);if(!r)return;const st={...r,submitted:true};
     const wrong=r.items.filter(it=>r.ans[it.n]!==byN[it.n].a).length;
     $('#review').innerHTML=`<div class="vhead" style="margin-top:24px"><div class="big">${scoreOf(r)}<span>/</span>${r.items.length}</div><p class="sub">${esc(r.label)} · ${fmt(r.at)} · sai/bỏ trống ${wrong} câu</p><div class="rrow"><button class="btn" id="rvWrong">Chỉ xem câu sai</button><button class="btn p" id="rvRedo" ${wrong?'':'disabled'}>Làm lại các câu sai</button></div></div><div id="rvList">${r.items.map((it,i)=>qHtml(it,i,st)).join('')}</div>`;
@@ -926,14 +929,14 @@ function applyOv2(){ // LOC null entries hide server overrides
 }
 $('#loginF').onsubmit=async e=>{e.preventDefault();
   let ok=false;try{ok=await sha($('#pw').value)===PWH}catch(er){ok=false}
-  if(ok){lsSet('lsd-admin','1');$('#pw').value='';$('#loginMsg').textContent='';render();renderAdmin()}
+  if(ok){lsSet('lsd-admin','1');setTimeout(()=>histSync(true),0);$('#pw').value='';$('#loginMsg').textContent='';render();renderAdmin()}
   else $('#loginMsg').innerHTML='<span class="err">Sai mật khẩu.</span>';
 };
 $('#logout').onclick=()=>{lsSet('lsd-admin',null);curE=null;render();renderAdmin();location.hash='quiz'};
 $('#openF').onsubmit=e=>{e.preventDefault();openEd(+$('#eN').value)};
 $('#elist').onclick=e=>{const b=e.target.closest('[data-open]');if(b)openEd(+b.dataset.open)};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(!b)return;curE=+b.dataset.edit;location.hash='admin';setTimeout(()=>$('#editor').scrollIntoView({block:'center'}),50)});
-$('#tokSave').onclick=()=>{lsSet('lsd-gh-token',$('#tok').value.trim()||null);toast('Đã lưu token trên máy này')};
+$('#tokSave').onclick=()=>{lsSet('lsd-gh-token',$('#tok').value.trim()||null);toast('Đã lưu token trên máy này');setTimeout(()=>histSync(true),0)};
 const getTok=()=>{try{return localStorage.getItem('lsd-gh-token')||''}catch(e){return''}};
 let pubQ=Promise.resolve();
 const autoPub=()=>{if(getTok())pubQ=pubQ.then(()=>publish(getTok()))};
@@ -959,6 +962,57 @@ async function publish(tok){
 fetch('overrides.json',{cache:'no-store'}).then(r=>r.ok?r.json():{}).then(j=>{SRV=j&&typeof j==='object'?j:{};applyOv2();render();if(location.hash==='#admin')renderAdmin()}).catch(()=>{});
 applyOv2();
 
+/* ---------- history sync ---------- */
+const DKEY='lsd-history-deleted';
+const delLoad=()=>{try{return JSON.parse(localStorage.getItem(DKEY))||[]}catch(e){return[]}};
+function addDel(id){const d=delLoad();if(!d.includes(id)){d.push(id);try{localStorage.setItem(DKEY,JSON.stringify(d))}catch(e){}}}
+function mergeHist(a,b,dels){const m=new Map();[...a,...b].forEach(r=>{if(r&&r.id!=null&&!dels.has(+r.id))m.set(+r.id,r)});return[...m.values()].sort((x,y)=>y.at-x.at)}
+let syncQ=Promise.resolve();
+let lastSync=0;
+function histSync(quiet){lastSync=Date.now();syncQ=syncQ.then(()=>doSync(quiet)).catch(()=>{});return syncQ}
+async function doSync(quiet){
+  const st=$('#hSt'),tok=getTok();
+  if(!isAdmin()||!tok){if(!quiet)st.innerHTML='<span class="err">Cần đăng nhập Admin và lưu token trên máy này để đồng bộ.</span>';return}
+  const url=`https://api.github.com/repos/${REPO}/contents/history.json`,H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  st.textContent='Đang đồng bộ…';
+  for(let tries=0;tries<2;tries++){
+    try{
+      let remote={items:[],deleted:[]},sha;
+      const g=await fetch(url,{headers:H,cache:'no-store'});
+      if(g.ok){const j=await g.json();sha=j.sha;try{remote=JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\n/g,'')))))}catch(e){}}
+      else if(g.status!==404)throw new Error('GitHub trả về '+g.status+(g.status===401||g.status===403?' (token sai hoặc thiếu quyền)':''));
+      const dels=new Set([...(remote.deleted||[]),...delLoad()].map(Number));
+      const merged=mergeHist(hLoad(),remote.items||[],dels);
+      hSave(merged);try{localStorage.setItem(DKEY,JSON.stringify([...dels]))}catch(e){}
+      renderHist();
+      const out={items:merged,deleted:[...dels]};
+      const same=JSON.stringify(out.items.map(r=>r.id))===JSON.stringify((remote.items||[]).map(r=>r.id))&&(remote.deleted||[]).length===dels.size;
+      if(!same){
+        const p=await fetch(url,{method:'PUT',headers:H,body:JSON.stringify({message:'Đồng bộ lịch sử làm bài ('+merged.length+' lần)',content:btoa(unescape(encodeURIComponent(JSON.stringify(out)))),...(sha?{sha}:{})})});
+        if(p.status===409||p.status===422){continue}
+        if(!p.ok)throw new Error('GitHub trả về '+p.status);
+      }
+      st.textContent='Đã đồng bộ · '+merged.length+' kết quả · '+fmt(Date.now());
+      return;
+    }catch(er){st.innerHTML='<span class="err">Không đồng bộ được: '+esc(er.message||'lỗi mạng (trang trong Claude không kết nối được GitHub — mở link Vercel)')+'</span>';return}
+  }
+  st.innerHTML='<span class="err">Không đồng bộ được (xung đột), thử lại.</span>';
+}
+$('#hSync').onclick=()=>histSync(false);
+let hMode='';
+$('#hExp').onclick=()=>{hMode='exp';$('#hBox').hidden=false;$('#hTxt').value=btoa(unescape(encodeURIComponent(JSON.stringify({items:hLoad(),deleted:delLoad()}))));$('#hAct').textContent='Copy mã';$('#hSt').textContent='Copy đoạn mã này, gửi sang máy kia rồi bấm Nhập lịch sử.'};
+$('#hImp').onclick=()=>{hMode='imp';$('#hBox').hidden=false;$('#hTxt').value='';$('#hAct').textContent='Nhập';$('#hSt').textContent='Dán đoạn mã đã xuất từ máy kia vào ô rồi bấm Nhập.'};
+$('#hClose').onclick=()=>{$('#hBox').hidden=true};
+$('#hAct').onclick=async()=>{
+  if(hMode==='exp'){try{await navigator.clipboard.writeText($('#hTxt').value);toast('Đã copy mã')}catch(e){$('#hTxt').select();toast('Bôi đen sẵn, hãy bấm Copy')}return}
+  try{const j=JSON.parse(decodeURIComponent(escape(atob($('#hTxt').value.trim()))));
+    const dels=new Set([...(j.deleted||[]),...delLoad()].map(Number));
+    const merged=mergeHist(hLoad(),j.items||[],dels);hSave(merged);try{localStorage.setItem(DKEY,JSON.stringify([...dels]))}catch(e){}
+    renderHist();$('#hBox').hidden=true;$('#hSt').textContent='Đã nhập · tổng '+merged.length+' kết quả';histSync(true);
+  }catch(e){$('#hSt').innerHTML='<span class="err">Mã không hợp lệ.</span>'}
+};
+setTimeout(()=>{if(isAdmin()&&getTok())histSync(true)},300);
+
 /* ---------- tabs ---------- */
 const VNAME={quiz:'Làm bài',c3:'Chương 3',moc:'Mốc sự kiện',bosung:'Kiến thức bổ sung',history:'Lịch sử',admin:'Admin'};
 const VIEWS=['quiz','c3','moc','bosung','history','admin'];
@@ -970,7 +1024,7 @@ function route(){
   CUR=v;
   VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v});
   document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+v));
-  if(v==='history')renderHist();
+  if(v==='history'){renderHist();if(isAdmin()&&getTok()&&Date.now()-lastSync>3000)histSync(true)}
   if(v==='admin')renderAdmin();
   if(popping){const y=popping.y;popping=null;setTimeout(()=>window.scrollTo(0,y),30)}
   const bb=$('#backBtn'),last=NAV[NAV.length-1];bb.hidden=!last;if(last)bb.textContent='← Quay lại '+VNAME[last.v];
