@@ -740,6 +740,7 @@ function build(nums,opts){
   $('#bar').scrollIntoView({block:'start'});
 }
 function opts(label){const o={shQ:$('#shQ').checked,shO:$('#shO').checked,inst:$('#inst').checked};o.label=(label||'')+(o.shQ?' · trộn câu':'')+(o.shO?' · trộn đáp án':'');return o}
+function mixO(label){const o=opts(label.replace(/ · trộn[^)]*/g,''));o.shO=true;if(!/trộn đáp án/.test(o.label))o.label+=' · trộn đáp án';return o}
 function rangeNums(){
   let a=Math.max(1,Math.min(215,+$('#from').value||1)),b=Math.max(1,Math.min(215,+$('#to').value||215));
   if(a>b)[a,b]=[b,a];
@@ -818,7 +819,7 @@ $('#presets').onclick=e=>{
   $('#from').value=b.dataset.a;$('#to').value=b.dataset.b;
 };
 $('#submit').onclick=()=>{S.submitted=true;save();render();$('#result').scrollIntoView({block:'start'})};
-$('#redoWrong').onclick=()=>{const w=S.items.filter(it=>S.ans[it.n]!==byN[it.n].a).map(it=>it.n);build(w,opts('Làm lại câu sai ('+(S.label||'')+')'))};
+$('#redoWrong').onclick=()=>{const w=S.items.filter(it=>S.ans[it.n]!==byN[it.n].a).map(it=>it.n);build(w,mixO('Làm lại câu sai ('+(S.label||'')+')'))};
 $('#again').onclick=()=>build(S.items.map(it=>it.n),opts((S.label||'').replace(/ · trộn.*$/,'')));
 $('#newSet').onclick=()=>{S=null;save();render();$('#setup').scrollIntoView({block:'start'})};
 $('#toggleWrong').onclick=e=>{const on=$('#list').classList.toggle('hidewrong');e.target.textContent=on?'Xem tất cả câu':'Chỉ xem câu sai'};
@@ -855,7 +856,7 @@ $('#hl').onclick=e=>{
     const wrong=r.items.filter(it=>r.ans[it.n]!==byN[it.n].a).length;
     $('#review').innerHTML=`<div class="vhead" style="margin-top:24px"><div class="big">${scoreOf(r)}<span>/</span>${r.items.length}</div><p class="sub">${esc(r.label)} · ${fmt(r.at)} · sai/bỏ trống ${wrong} câu</p><div class="rrow"><button class="btn" id="rvWrong">Chỉ xem câu sai</button><button class="btn p" id="rvRedo" ${wrong?'':'disabled'}>Làm lại các câu sai</button></div></div><div id="rvList">${r.items.map((it,i)=>qHtml(it,i,st)).join('')}</div>`;
     $('#rvWrong').onclick=ev=>{const on=$('#rvList').classList.toggle('hidewrong');ev.target.textContent=on?'Xem tất cả câu':'Chỉ xem câu sai'};
-    $('#rvRedo').onclick=()=>{build(r.items.filter(it=>r.ans[it.n]!==byN[it.n].a).map(it=>it.n),opts('Làm lại câu sai ('+r.label+')'));location.hash='quiz'};
+    $('#rvRedo').onclick=()=>{build(r.items.filter(it=>r.ans[it.n]!==byN[it.n].a).map(it=>it.n),mixO('Làm lại câu sai ('+r.label+')'));location.hash='quiz'};
     $('#review').scrollIntoView({block:'start'});
   }
 };
