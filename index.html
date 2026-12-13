@@ -31,20 +31,15 @@ header{border-top:8px solid var(--red);padding:22px 0 0}
 h1{font-size:clamp(30px,6vw,46px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0}
 .sub{color:var(--mute);margin:6px 0 0}
 .subj{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px;font-size:14px;color:var(--mute)}
-.subj button{height:40px;padding:0 14px;border:2px solid var(--line);background:var(--bg);font-weight:700}
-.subj button.on{border-color:var(--red);background:var(--red);color:#fff}
-body[data-subj=tthcm] .lsd-only,body[data-subj=tthcm] .view,body[data-subj=tthcm] #backBtn{display:none!important}
-body:not([data-subj=tthcm]) #v-tthcm{display:none}
-#v-tthcm{border-top:2px solid var(--ink);margin-top:16px;padding:28px 0}
-#v-tthcm p{color:var(--mute);margin:8px 0 0}
+.subj a{display:inline-grid;place-items:center;height:40px;padding:0 14px;border:2px solid var(--line);background:var(--bg);font-weight:700;color:var(--ink);text-decoration:none}
+.subj a.on{border-color:var(--red);background:var(--red);color:#fff}
 </style>
 <header><div class="wrap">
-<div class="subj" id="subj"><span>Môn:</span><button type="button" data-s="lsd">Lịch sử Đảng</button><button type="button" data-s="tthcm">Tư tưởng Hồ Chí Minh</button></div>
+<div class="subj" id="subj"><span>Môn:</span><a href="index.html" data-s="lsd">Lịch sử Đảng</a><a href="tthcm.html" data-s="tthcm">Tư tưởng Hồ Chí Minh</a></div>
 <h1 id="appTitle">Ôn tập IUH · Lịch sử Đảng</h1>
-<p class="sub lsd-only">215 câu · đáp án đã đối chiếu lại với giáo trình · câu nào khác sách đều có ghi chú</p>
-<nav class="tabs lsd-only" id="tabs"><a href="#quiz">Làm bài</a><a href="#c3">Chương 3</a><a href="#moc">Mốc sự kiện</a><a href="#bosung">Kiến thức bổ sung</a><a href="#history">Lịch sử <span id="hcount"></span></a><a href="#admin" id="adminTab">Admin</a></nav>
+<p class="sub">215 câu · đáp án đã đối chiếu lại với giáo trình · câu nào khác sách đều có ghi chú</p>
+<nav class="tabs" id="tabs"><a href="#quiz">Làm bài</a><a href="#c3">Chương 3</a><a href="#moc">Mốc sự kiện</a><a href="#bosung">Kiến thức bổ sung</a><a href="#history">Lịch sử <span id="hcount"></span></a><a href="#admin" id="adminTab">Admin</a></nav>
 </div></header>
-<div id="v-tthcm"><div class="wrap"><h2>Tư tưởng Hồ Chí Minh</h2><p>Đang chờ tài liệu. Khi có câu hỏi và giáo trình, phần ôn tập môn này sẽ hiện ở đây.</p></div></div>
 
 <style>
 #setup{border-top:2px solid var(--ink);border-bottom:1px solid var(--line);padding:16px 0}
@@ -756,7 +751,7 @@ function mixO(label){const o=opts(label.replace(/ · trộn[^)]*/g,''));o.shO=tr
 function rangeNums(){
   let a=Math.max(1,Math.min(215,+$('#from').value||1)),b=Math.max(1,Math.min(215,+$('#to').value||215));
   if(a>b)[a,b]=[b,a];
-  let nums=[];for(let i=a;i<=b;i++)nums.push(i);
+  let nums=[];for(let i=a;i<=b;i++)if(byN[i])nums.push(i);
   if($('#onlyDiff').checked)nums=nums.filter(n=>byN[n].b||byN[n].note);
   return nums;
 }
@@ -1045,11 +1040,9 @@ renderTL();renderKB();renderC3();renderHist();route();
 </script>
 <script>
 (function(){
-  const K='iuh-subject',T={lsd:'Ôn tập IUH · Lịch sử Đảng',tthcm:'Ôn tập IUH · Tư tưởng Hồ Chí Minh'};
-  function setSubj(x){if(!T[x])x='lsd';document.body.dataset.subj=x;document.getElementById('appTitle').textContent=T[x];document.title=T[x];
-    document.querySelectorAll('#subj button').forEach(b=>b.classList.toggle('on',b.dataset.s===x));try{localStorage.setItem(K,x)}catch(e){}}
-  document.querySelectorAll('#subj button').forEach(b=>b.onclick=()=>{setSubj(b.dataset.s);window.scrollTo(0,0)});
-  let x='lsd';try{x=localStorage.getItem(K)||'lsd'}catch(e){}setSubj(x);
+  const K='iuh-subject',me=document.body.dataset.subj='lsd';
+  document.querySelectorAll('#subj a').forEach(a=>{a.classList.toggle('on',a.dataset.s===me);a.onclick=()=>{try{localStorage.setItem(K,a.dataset.s)}catch(e){}}});
+  try{const sv=localStorage.getItem(K);if(me==='lsd'&&sv==='tthcm'&&!location.hash)location.replace('tthcm.html');else localStorage.setItem(K,me)}catch(e){}
 })();
 </script>
 </body>
