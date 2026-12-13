@@ -126,6 +126,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .opt.wrong{border-color:var(--red);background:var(--badbg)}
 .opt.wrong b{background:var(--red);border-color:var(--red);color:#fff}
 .done .opt{cursor:default}
+.exp{margin:10px 0 0;padding:10px 12px;background:var(--soft);color:var(--ink);font-size:14.5px;line-height:1.55;border-inline-start:4px solid var(--ink)}
 .note{margin:10px 0 0;padding:10px 12px;background:var(--warnbg);color:var(--ink);font-size:14.5px;border-inline-start:4px solid var(--warn)}
 .note strong{color:var(--warn)}
 .verdict{margin:10px 0 0;font-weight:700;font-size:15px}
@@ -778,6 +779,7 @@ function qHtml(it,i,st){
     const k=it.ord.indexOf(q.a);
     foot=picked==null?`<p class="verdict no">Chưa trả lời · Đáp án: ${L[k]}</p>`:picked===q.a?`<p class="verdict ok">Đúng</p>`:`<p class="verdict no">Sai · Đáp án đúng: ${L[k]}</p>`;
     foot+=noteHtml(q,it);
+    if(picked!==q.a&&q.ex&&!q.ed&&!q.note)foot+=`<p class="exp"><strong>Giải thích.</strong> ${esc(q.ex)}</p>`;
   }
   const right=shown&&picked===q.a;
   return `<article class="q${shown?' done':''}${right?' isright':''}" ${ro?'':`id="q${it.n}"`}><div class="qh"><span class="qn">${i+1}<br><small style="color:var(--mute);font-weight:500">Câu ${it.n}</small></span><div style="flex:1"><p class="qt">${esc(q.q)}</p>${isAdmin()?`<button class="qedit" data-edit="${it.n}">Sửa đáp án câu ${it.n}</button>`:''}<ul class="opts">${lis}</ul>${foot}</div></div></article>`;
